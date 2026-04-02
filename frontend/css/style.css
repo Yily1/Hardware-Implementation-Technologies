@@ -1,0 +1,563 @@
+/* ============================================================
+   style.css — Smart City Traffic Control Panel
+   Theme: Cyber / Neon-on-Black / Futuristic
+   ============================================================ */
+
+/* ── Google Fonts ─────────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+/* ── CSS Custom Properties ────────────────────────────────── */
+:root {
+    --bg-void:         #020408;
+    --bg-panel:        #040d18;
+    --bg-card:         #071527;
+    --bg-card-hover:   #0a1e35;
+
+    --border:          #0f3460;
+    --border-bright:   #1a5f9e;
+
+    --neon-green:      #00ff88;
+    --neon-yellow:     #ffdd00;
+    --neon-red:        #ff1f4b;
+    --neon-blue:       #00b4ff;
+    --neon-cyan:       #00f5ff;
+    --neon-purple:     #bf00ff;
+
+    --glow-green:      0 0 6px #00ff88, 0 0 20px #00ff8866, 0 0 40px #00ff8833;
+    --glow-yellow:     0 0 6px #ffdd00, 0 0 20px #ffdd0066, 0 0 40px #ffdd0033;
+    --glow-red:        0 0 6px #ff1f4b, 0 0 20px #ff1f4b66, 0 0 40px #ff1f4b33;
+    --glow-blue:       0 0 6px #00b4ff, 0 0 20px #00b4ff66, 0 0 40px #00b4ff33;
+    --glow-cyan:       0 0 6px #00f5ff, 0 0 20px #00f5ff55;
+
+    --text-primary:    #e0f4ff;
+    --text-secondary:  #4a8fb5;
+    --text-dim:        #1e4d6b;
+
+    --font-display:    'Orbitron', monospace;
+    --font-mono:       'Share Tech Mono', monospace;
+}
+
+/* ── Reset & Base ──────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    width: 100%; height: 100%;
+    overflow: hidden; /* landscape only — no scrolling */
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.03em;
+}
+
+/* ── Animated grid background ──────────────────────────────── */
+body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+        linear-gradient(rgba(0,180,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,180,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridScroll 20s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes gridScroll {
+    0%   { background-position: 0 0; }
+    100% { background-position: 40px 40px; }
+}
+
+/* ── Scanline overlay ──────────────────────────────────────── */
+body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 1;
+    background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px, transparent 2px,
+        rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+}
+
+/* ── Shell ─────────────────────────────────────────────────── */
+#app {
+    position: relative; z-index: 2;
+    width: 100vw; height: 100vh;
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    grid-template-columns: 1fr;
+    gap: 0;
+}
+
+/* ── Top header bar ────────────────────────────────────────── */
+header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px;
+    background: linear-gradient(90deg, #020c1a 0%, #030f20 50%, #020c1a 100%);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 0 rgba(0,180,255,0.15), 0 4px 20px rgba(0,0,0,0.6);
+}
+
+.header-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan);
+}
+
+.header-meta {
+    display: flex; gap: 24px; align-items: center;
+}
+
+.header-clock {
+    font-family: var(--font-display);
+    font-size: 13px;
+    color: var(--text-secondary);
+    letter-spacing: 0.1em;
+}
+
+.header-badge {
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    border: 1px solid;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+.badge-online  { border-color: var(--neon-green); color: var(--neon-green); text-shadow: var(--glow-green); }
+.badge-offline { border-color: var(--neon-red);   color: var(--neon-red);   text-shadow: var(--glow-red); }
+
+/* ── Main content grid (left | right) ─────────────────────── */
+main {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* ── Panel shared styles ───────────────────────────────────── */
+.panel {
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    overflow: hidden;
+}
+
+.panel-left  { border-right: 1px solid var(--border); background: linear-gradient(180deg, #030e1c 0%, #020a14 100%); }
+.panel-right { background: linear-gradient(180deg, #030d1a 0%, #020810 100%); }
+
+/* ── Section card ──────────────────────────────────────────── */
+.card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+}
+
+.card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--neon-blue), transparent);
+    opacity: 0.4;
+}
+
+.card-title {
+    font-family: var(--font-display);
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* ── Traffic light fixture ─────────────────────────────────── */
+.traffic-light-wrap {
+    display: flex; justify-content: center; align-items: center;
+    padding: 8px 0;
+}
+
+.light-fixture {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0;
+    background: #050e1c;
+    border: 2px solid #0c2a45;
+    border-radius: 12px;
+    padding: 14px 18px;
+    position: relative;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 4px 20px rgba(0,0,0,0.6);
+}
+
+/* mounting pole */
+.light-fixture::after {
+    content: '';
+    position: absolute; bottom: -30px; left: 50%;
+    transform: translateX(-50%);
+    width: 6px; height: 30px;
+    background: linear-gradient(180deg, #0c2a45, #050e1c);
+    border-radius: 0 0 3px 3px;
+}
+
+.light-slot {
+    width: 62px; height: 62px;
+    border-radius: 50%;
+    margin: 5px 0;
+    border: 2px solid #0c2a45;
+    background: #020810;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+/* inner LED lens */
+.light-slot::before {
+    content: '';
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: #020810;
+    transition: all 0.3s ease;
+}
+
+/* ── Active LED states ─────────────────────────────────────── */
+.light-slot.active-red {
+    border-color: var(--neon-red);
+    box-shadow: var(--glow-red), inset 0 0 15px rgba(255,31,75,0.4);
+}
+.light-slot.active-red::before {
+    background: radial-gradient(circle at 40% 35%, #ff6b8a, var(--neon-red));
+    box-shadow: var(--glow-red);
+}
+
+.light-slot.active-yellow {
+    border-color: var(--neon-yellow);
+    box-shadow: var(--glow-yellow), inset 0 0 15px rgba(255,221,0,0.4);
+}
+.light-slot.active-yellow::before {
+    background: radial-gradient(circle at 40% 35%, #ffee66, var(--neon-yellow));
+    box-shadow: var(--glow-yellow);
+}
+
+.light-slot.active-green {
+    border-color: var(--neon-green);
+    box-shadow: var(--glow-green), inset 0 0 15px rgba(0,255,136,0.4);
+}
+.light-slot.active-green::before {
+    background: radial-gradient(circle at 40% 35%, #66ffbb, var(--neon-green));
+    box-shadow: var(--glow-green);
+}
+
+/* pulsing animation for active LEDs */
+@keyframes ledPulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.75; }
+}
+.light-slot.active-red,
+.light-slot.active-yellow,
+.light-slot.active-green {
+    animation: ledPulse 1.6s ease-in-out infinite;
+}
+
+/* ── Pedestrian crossing widget ────────────────────────────── */
+.ped-crossing {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    background: #030c18;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+.ped-icon {
+    font-size: 24px;
+    line-height: 1;
+}
+
+.ped-info {
+    flex: 1;
+}
+
+.ped-label {
+    font-family: var(--font-display);
+    font-size: 8px;
+    letter-spacing: 0.2em;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+.ped-status {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    transition: all 0.4s ease;
+}
+
+.ped-status.walk {
+    color: var(--neon-green);
+    text-shadow: var(--glow-green);
+}
+.ped-status.stop {
+    color: var(--neon-red);
+    text-shadow: var(--glow-red);
+}
+
+/* ── Right panel grid ──────────────────────────────────────── */
+.panel-right {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto 1fr;
+    gap: 10px;
+    padding: 16px;
+    overflow: hidden;
+}
+
+/* Status + Mode row */
+.status-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+}
+
+/* Controls row */
+.controls-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+/* Log takes remaining height */
+.log-card {
+    grid-column: 1 / -1;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+}
+
+/* ── Stat display ──────────────────────────────────────────── */
+.stat-value {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+    transition: all 0.3s;
+}
+
+.stat-unit { font-size: 11px; font-weight: 400; margin-left: 4px; }
+
+/* ── Connection indicator ──────────────────────────────────── */
+.conn-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+    transition: all 0.3s;
+}
+.conn-dot.online  { background: var(--neon-green); box-shadow: var(--glow-green); animation: ledPulse 1.6s infinite; }
+.conn-dot.offline { background: var(--neon-red);   box-shadow: var(--glow-red); }
+
+/* ── Mode toggle ───────────────────────────────────────────── */
+.mode-toggle {
+    display: flex; gap: 6px;
+    margin-top: 8px;
+}
+
+.toggle-btn {
+    flex: 1;
+    font-family: var(--font-display);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 7px 0;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    text-transform: uppercase;
+}
+
+.toggle-btn:hover { border-color: var(--neon-blue); color: var(--neon-blue); }
+
+.toggle-btn.active-auto {
+    background: rgba(0,180,255,0.12);
+    border-color: var(--neon-blue);
+    color: var(--neon-blue);
+    text-shadow: var(--glow-blue);
+    box-shadow: 0 0 8px rgba(0,180,255,0.2);
+}
+
+.toggle-btn.active-manual {
+    background: rgba(191,0,255,0.12);
+    border-color: var(--neon-purple);
+    color: var(--neon-purple);
+    text-shadow: 0 0 6px var(--neon-purple);
+    box-shadow: 0 0 8px rgba(191,0,255,0.2);
+}
+
+/* ── Active light display ──────────────────────────────────── */
+#active-light-display {
+    transition: all 0.4s ease;
+}
+
+#active-light-display.green  { color: var(--neon-green);  text-shadow: var(--glow-green); }
+#active-light-display.yellow { color: var(--neon-yellow); text-shadow: var(--glow-yellow); }
+#active-light-display.red    { color: var(--neon-red);    text-shadow: var(--glow-red); }
+#active-light-display.off    { color: var(--text-secondary); text-shadow: none; }
+
+/* ── Timer ─────────────────────────────────────────────────── */
+#timer-value {
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan);
+}
+
+/* ── Control buttons ───────────────────────────────────────── */
+.btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.ctrl-btn {
+    font-family: var(--font-display);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    padding: 12px 8px;
+    border-radius: 3px;
+    border: 1px solid;
+    background: transparent;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.ctrl-btn::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.ctrl-btn:active::after { opacity: 0.1; }
+
+.btn-green  { border-color: var(--neon-green);  color: var(--neon-green); }
+.btn-yellow { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+.btn-red    { border-color: var(--neon-red);    color: var(--neon-red); }
+.btn-off    { border-color: var(--text-dim);    color: var(--text-secondary); }
+
+.ctrl-btn:hover { filter: brightness(1.3); transform: translateY(-1px); }
+.ctrl-btn:hover { box-shadow: 0 0 12px currentColor; }
+.ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* Emergency all-off button */
+.btn-emergency {
+    grid-column: 1 / -1;
+    border-color: var(--neon-red) !important;
+    color: var(--neon-red) !important;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    padding: 10px;
+    animation: emergencyPulse 2s ease-in-out infinite;
+}
+
+@keyframes emergencyPulse {
+    0%, 100% { box-shadow: none; }
+    50%       { box-shadow: 0 0 15px rgba(255,31,75,0.4); }
+}
+
+/* ── Log panel ─────────────────────────────────────────────── */
+#log-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: 6px;
+    padding-right: 4px;
+}
+
+#log-list::-webkit-scrollbar { width: 4px; }
+#log-list::-webkit-scrollbar-track { background: transparent; }
+#log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.log-entry {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    gap: 8px;
+    align-items: center;
+    padding: 5px 8px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.02);
+    border-left: 2px solid;
+    font-size: 11px;
+    animation: logFadeIn 0.3s ease;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+@keyframes logFadeIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+.log-entry.green  { border-color: var(--neon-green); }
+.log-entry.yellow { border-color: var(--neon-yellow); }
+.log-entry.red    { border-color: var(--neon-red); }
+.log-entry.off    { border-color: var(--text-dim); }
+
+.log-id    { color: var(--text-dim); font-size: 10px; }
+.log-mode  { color: var(--neon-blue); font-size: 10px; letter-spacing: 0.1em; }
+.log-light { font-weight: 700; }
+.log-entry.green  .log-light { color: var(--neon-green); }
+.log-entry.yellow .log-light { color: var(--neon-yellow); }
+.log-entry.red    .log-light { color: var(--neon-red); }
+.log-entry.off    .log-light { color: var(--text-secondary); }
+.log-time  { color: var(--text-dim); font-size: 10px; text-align: right; }
+
+/* ── Alert toast ───────────────────────────────────────────── */
+#toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 100;
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    padding: 10px 18px;
+    border-radius: 3px;
+    border: 1px solid var(--neon-cyan);
+    background: rgba(0,245,255,0.08);
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan);
+    transform: translateY(60px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+
+/* ── Pedestrian audio alert dot ────────────────────────────── */
+.audio-alert {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--neon-green);
+    box-shadow: var(--glow-green);
+    margin-left: 8px;
+    vertical-align: middle;
+    animation: ledPulse 0.8s infinite;
+}
+.audio-alert.hidden { display: none; }
