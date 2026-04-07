@@ -1,28 +1,26 @@
 // =============================================================
-// dashboard.js — Traffic Light Control Panel (Frontend Logic)
-// =============================================================
-// All communication goes through api.php (PHP proxy to ESP32).
-// The dashboard polls getStatus every 1.5 seconds.
+// dashboard.js
 // =============================================================
 
 'use strict';
 
 // ── API base path ─────────────────────────────────────────────
-// Adjust if api.php lives in a different folder
 const API = '../backend/api.php';
 
-// ── Auto-cycle durations (ms) — mirrors ESP32 constants ───────
-const CYCLE = { green: 5000, yellow: 2000, red: 5000 };
+// ── Auto-cycle durations (ms) — edit here only ───────────────
+const CYCLE = { green: 30000, yellow: 10000, red: 60000 };
 
 // ── Application state ─────────────────────────────────────────
 let state = {
-    mode:        'auto',   // 'auto' | 'manual'
-    activeLight: 'green',  // 'green' | 'yellow' | 'red' | 'off'
-    connected:   false,
-    timerMs:     CYCLE.green,
-    timerStart:  Date.now(),
-    polling:     null,    // setInterval handle
-    timerHandle: null,    // requestAnimationFrame handle
+    mode:          'auto',
+    activeLight:   'green',
+    connected:     false,
+    timerMs:       CYCLE.green,
+    timerStart:    null,        // null until first server response
+    polling:       null,
+    timerInterval: null,
+    fetchPending:  false,       // prevent overlapping fetch calls
+    firstLoad:     true,        // force timer reset on first server response
 };
 
 // ── DOM references ─────────────────────────────────────────────
@@ -54,7 +52,7 @@ const dom = {
 };
 
 // =============================================================
-// Clock
+// CLOCK
 // =============================================================
 function updateClock() {
     const now = new Date();
@@ -64,7 +62,7 @@ setInterval(updateClock, 1000);
 updateClock();
 
 // =============================================================
-// Toast notification
+// TOAST
 // =============================================================
 let _toastTimeout = null;
 function showToast(msg) {
@@ -75,129 +73,138 @@ function showToast(msg) {
 }
 
 // =============================================================
-// Pedestrian crossing beep (Web Audio API)
+// PEDESTRIAN SOUND
 // =============================================================
-let audioCtx = null;
+let audioCtx     = null;
 let beepInterval = null;
 
 function startPedestrianBeep() {
-    if (beepInterval) return; // already running
-
+    if (beepInterval) return;
     try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
     } catch { return; }
 
     beepInterval = setInterval(() => {
+        if (!audioCtx || audioCtx.state !== 'running') return;
         const osc  = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.connect(gain);
         gain.connect(audioCtx.destination);
-        osc.type      = 'sine';
-        osc.frequency.value  = 880;
-        gain.gain.value      = 0.08;
+        osc.frequency.value = 880;
+        gain.gain.value     = 0.08;
         osc.start();
         osc.stop(audioCtx.currentTime + 0.12);
     }, 700);
 }
 
 function stopPedestrianBeep() {
-    if (beepInterval) { clearInterval(beepInterval); beepInterval = null; }
+    if (beepInterval) {
+        clearInterval(beepInterval);
+        beepInterval = null;
+    }
 }
 
 // =============================================================
-// UI rendering
+// UI RENDER
 // =============================================================
-
 function renderLEDs(light) {
-    // Clear all
-    ['active-green', 'active-yellow', 'active-red'].forEach(cls => {
-        dom.ledGreen.classList.remove(cls);
-        dom.ledYellow.classList.remove(cls);
-        dom.ledRed.classList.remove(cls);
-    });
-
+    dom.ledRed.classList.remove('active-red');
+    dom.ledYellow.classList.remove('active-yellow');
+    dom.ledGreen.classList.remove('active-green');
     if (light === 'green')  dom.ledGreen.classList.add('active-green');
     if (light === 'yellow') dom.ledYellow.classList.add('active-yellow');
     if (light === 'red')    dom.ledRed.classList.add('active-red');
 }
 
 function renderPedestrian(light) {
-    const isWalk = (light === 'red'); // pedestrians walk on RED
+    const isWalk = (light === 'red');
     dom.pedStatus.textContent = isWalk ? 'WALK' : 'STOP';
     dom.pedStatus.className   = 'ped-status ' + (isWalk ? 'walk' : 'stop');
     dom.pedIcon.textContent   = isWalk ? '🚶' : '🚫';
-
     dom.pedAudio.classList.toggle('hidden', !isWalk);
     if (isWalk) startPedestrianBeep();
     else        stopPedestrianBeep();
 }
 
 function renderConnection(connected) {
-    dom.connDot.className = 'conn-dot ' + (connected ? 'online' : 'offline');
-    dom.connText.textContent  = connected ? 'CONNECTED' : 'OFFLINE';
-    dom.headerBadge.textContent  = connected ? 'ONLINE' : 'OFFLINE';
-    dom.headerBadge.className = 'header-badge ' + (connected ? 'badge-online' : 'badge-offline');
+    dom.connDot.className       = 'conn-dot ' + (connected ? 'online' : 'offline');
+    dom.connText.textContent    = connected ? 'CONNECTED' : 'OFFLINE';
+    dom.headerBadge.textContent = connected ? 'ONLINE'    : 'OFFLINE';
+    dom.headerBadge.className   = 'header-badge ' + (connected ? 'badge-online' : 'badge-offline');
 }
 
 function renderMode(mode) {
     dom.modeAuto.className = 'toggle-btn' + (mode === 'auto'   ? ' active-auto'   : '');
     dom.modeManu.className = 'toggle-btn' + (mode === 'manual' ? ' active-manual' : '');
-
-    // Disable/enable manual control buttons
     const isManual = (mode === 'manual');
-    [dom.btnGreen, dom.btnYellow, dom.btnRed, dom.btnOff].forEach(btn => {
-        btn.disabled = !isManual;
-    });
+    [dom.btnGreen, dom.btnYellow, dom.btnRed, dom.btnOff].forEach(b => { b.disabled = !isManual; });
 }
 
 function renderActiveLight(light) {
-    const label = (light === 'off') ? 'ALL OFF' : light.toUpperCase();
-    dom.activeDisplay.textContent = label;
+    dom.activeDisplay.textContent = (light === 'off') ? 'ALL OFF' : light.toUpperCase();
     dom.activeDisplay.className   = 'stat-value ' + light;
 }
 
 // =============================================================
-// Client-side countdown timer (auto mode visual only)
+// TIMER
 // =============================================================
-
-function resetTimer(light) {
-    state.timerMs    = CYCLE[light] || 5000;
-    state.timerStart = Date.now();
+function startTimerUpdates() {
+    if (state.timerInterval) clearInterval(state.timerInterval);
+    state.timerInterval = setInterval(updateTimerDisplay, 100);
 }
 
-function tickTimer() {
+function updateTimerDisplay() {
+    // Manual mode — show dashes
     if (state.mode === 'manual') {
         dom.timerValue.textContent = '--';
-        if (dom.timerBar) dom.timerBar.style.width = '0%';
-        state.timerHandle = requestAnimationFrame(tickTimer);
+        dom.timerBar.style.width   = '0%';
         return;
     }
 
-    const elapsed  = Date.now() - state.timerStart;
-    const duration = CYCLE[state.activeLight] || 5000;
-    const remaining = Math.max(0, duration - elapsed);
-    const pct       = ((remaining / duration) * 100).toFixed(1);
+    // Waiting for first server response — timerStart not set yet
+    if (state.timerStart === null) {
+        dom.timerValue.textContent = '...';
+        dom.timerBar.style.width   = '100%';
+        return;
+    }
 
+    const elapsed   = Date.now() - state.timerStart;
+    const remaining = Math.max(0, state.timerMs - elapsed);
+
+    // FIX: Always write to DOM first — even at zero.
+    // Previously the `return` inside the `remaining <= 0` branch
+    // meant the display froze at the last non-zero tick.
     dom.timerValue.textContent = (remaining / 1000).toFixed(1) + 's';
-    if (dom.timerBar) dom.timerBar.style.width = pct + '%';
+    dom.timerBar.style.width   = ((remaining / state.timerMs) * 100).toFixed(1) + '%';
 
-    state.timerHandle = requestAnimationFrame(tickTimer);
+    // Nudge a fetch when we hit zero, but only once (fetchPending guards spam)
+    if (remaining <= 0 && !state.fetchPending) {
+        fetchStatus();
+    }
 }
 
 // =============================================================
-// Full UI update from server data
+// APPLY SERVER STATE
 // =============================================================
-
 function applyServerState(data) {
     const prevLight = state.activeLight;
+    const prevMode  = state.mode;
 
     state.mode        = data.mode;
     state.connected   = data.connected;
     state.activeLight = data.active_light || 'off';
 
-    // Reset timer when light changes
-    if (prevLight !== state.activeLight) {
-        resetTimer(state.activeLight);
+    const lightChanged = prevLight !== state.activeLight;
+    const becameAuto   = prevMode === 'manual' && state.mode === 'auto';
+
+    // FIX: Include state.firstLoad so the very first server response
+    // always anchors timerStart — even when the light matches the
+    // JS default ('green'), which previously caused a silent skip.
+    if (lightChanged || becameAuto || state.firstLoad) {
+        state.timerMs    = CYCLE[state.activeLight] ?? CYCLE.green;
+        state.timerStart = Date.now();
+        state.firstLoad  = false;
     }
 
     renderLEDs(state.activeLight);
@@ -209,103 +216,101 @@ function applyServerState(data) {
 }
 
 // =============================================================
-// Log rendering
+// LOGS
 // =============================================================
-
 function renderLogs(logs) {
-    if (!logs.length) return;
-    dom.logList.innerHTML = ''; // clear and re-render
-
-    logs.forEach(log => {
+    if (!logs || !logs.length) {
+        dom.logList.innerHTML = '<div style="color: var(--text-dim); font-size: 11px; padding: 8px 0;">No events yet...</div>';
+        return;
+    }
+    dom.logList.innerHTML = '';
+    logs.slice().reverse().forEach(log => {
         const li = document.createElement('div');
         li.className = `log-entry ${log.active_light}`;
-
         const ts = new Date(log.timestamp);
-        const timeStr = ts.toLocaleTimeString('en-US', { hour12: false });
-
         li.innerHTML = `
-            <span class="log-id">#${log.id}</span>
-            <span class="log-mode">${log.mode.toUpperCase()}</span>
-            <span class="log-light">● ${log.active_light.toUpperCase()}</span>
-            <span class="log-time">${timeStr}</span>
+            <span>#${log.id}</span>
+            <span>${log.mode.toUpperCase()}</span>
+            <span>● ${log.active_light.toUpperCase()}</span>
+            <span>${ts.toLocaleTimeString('en-US', { hour12: false })}</span>
         `;
         dom.logList.appendChild(li);
     });
 }
 
 // =============================================================
-// API calls
+// API
 // =============================================================
-
 async function fetchStatus() {
+    if (state.fetchPending) return;   // never stack calls
+    state.fetchPending = true;
+
     try {
-        const res  = await fetch(`${API}?action=getStatus`, { cache: 'no-store' });
+        const res  = await fetch(`${API}?action=getStatus&_=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
-        if (data.success) applyServerState(data);
+        if (data.success) {
+            applyServerState(data);
+        } else {
+            renderConnection(false);
+        }
     } catch (err) {
-        // Network error — mark as disconnected but don't crash
+        console.error('Fetch error:', err);
         renderConnection(false);
+    } finally {
+        state.fetchPending = false;   // always release, even on error
     }
 }
 
 async function setMode(mode) {
     try {
-        const res  = await fetch(`${API}?action=setMode&mode=${mode}`, { cache: 'no-store' });
-        const data = await res.json();
-        if (data.success) {
-            showToast(`Mode → ${mode.toUpperCase()}`);
-            await fetchStatus(); // refresh immediately
-        }
-    } catch (err) {
-        showToast('ERROR: Could not reach server');
+        await fetch(`${API}?action=setMode&mode=${mode}`);
+        showToast(`Mode → ${mode.toUpperCase()}`);
+        await fetchStatus();
+    } catch {
+        showToast('Error switching mode');
     }
 }
 
 async function setLight(light) {
-    if (state.mode !== 'manual') {
-        showToast('Switch to MANUAL mode first');
-        return;
-    }
+    if (state.mode !== 'manual') { showToast('Switch to MANUAL first'); return; }
     try {
-        const res  = await fetch(`${API}?action=setLight&light=${light}`, { cache: 'no-store' });
-        const data = await res.json();
-        if (data.success) {
-            showToast(`Light → ${light.toUpperCase()}`);
-            await fetchStatus();
-        }
-    } catch (err) {
-        showToast('ERROR: Could not reach server');
+        await fetch(`${API}?action=setLight&light=${light}`);
+        showToast(`Light → ${light.toUpperCase()}`);
+        await fetchStatus();
+    } catch {
+        showToast('Error setting light');
     }
 }
 
 // =============================================================
-// Event listeners
+// EVENTS
 // =============================================================
+dom.modeAuto.onclick  = () => setMode('auto');
+dom.modeManu.onclick  = () => setMode('manual');
+dom.btnGreen.onclick  = () => setLight('green');
+dom.btnYellow.onclick = () => setLight('yellow');
+dom.btnRed.onclick    = () => setLight('red');
+dom.btnOff.onclick    = () => setLight('off');
 
-dom.modeAuto.addEventListener('click', () => setMode('auto'));
-dom.modeManu.addEventListener('click', () => setMode('manual'));
-
-dom.btnGreen.addEventListener('click',  () => setLight('green'));
-dom.btnYellow.addEventListener('click', () => setLight('yellow'));
-dom.btnRed.addEventListener('click',    () => setLight('red'));
-dom.btnOff.addEventListener('click',    () => setLight('off'));
-dom.btnEmergency.addEventListener('click', async () => {
-    // Emergency: force manual mode + all off
+dom.btnEmergency.onclick = async () => {
     await setMode('manual');
     await setLight('off');
-    showToast('⚠ EMERGENCY — ALL LIGHTS OFF');
-});
+    showToast('⚠ EMERGENCY STOP');
+};
 
 // =============================================================
-// Boot
+// INIT
 // =============================================================
-
 async function init() {
-    await fetchStatus();           // immediate first load
-    tickTimer();                   // start animation loop
-
-    // Poll every 1.5 seconds
+    await fetchStatus();
+    startTimerUpdates();
     state.polling = setInterval(fetchStatus, 1500);
 }
+
+window.addEventListener('beforeunload', () => {
+    if (state.timerInterval) clearInterval(state.timerInterval);
+    if (state.polling)       clearInterval(state.polling);
+    stopPedestrianBeep();
+});
 
 init();

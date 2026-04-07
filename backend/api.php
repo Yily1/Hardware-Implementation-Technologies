@@ -22,7 +22,7 @@ require_once __DIR__ . '/db.php';
 
 // ── ESP32 Configuration ──────────────────────────────────────
 // Change this to your ESP32's IP address on your local network.
-define('ESP32_IP',      '10.94.1.194');
+define('ESP32_IP',      '172.20.10.12');
 define('ESP32_PORT',    80);
 define('ESP32_TIMEOUT', 2); // seconds; keep short so UI stays responsive
 

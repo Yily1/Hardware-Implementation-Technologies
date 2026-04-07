@@ -16,7 +16,7 @@
     ═══════════════════════════════════════════════════════ -->
     <header>
         <div class="header-title">
-            ⬡ NEXUS-TL // Smart Traffic Control System v2.0
+            ⬡ NEXUS-TL // Smart Traffic Control System
         </div>
         <div class="header-meta">
             <span class="header-clock" id="clock">00:00:00</span>
@@ -72,9 +72,9 @@
                     <div>GPIO RED&nbsp;&nbsp;&nbsp;: <span style="color:var(--neon-red)">PIN 21</span></div>
                     <div>GPIO YEL&nbsp;&nbsp;&nbsp;: <span style="color:var(--neon-yellow)">PIN 22</span></div>
                     <div>GPIO GRN&nbsp;&nbsp;&nbsp;: <span style="color:var(--neon-green)">PIN 23</span></div>
-                    <div>AUTO GRN&nbsp;&nbsp;&nbsp;: <span style="color:var(--text-secondary)">5 000 ms</span></div>
-                    <div>AUTO YEL&nbsp;&nbsp;&nbsp;: <span style="color:var(--text-secondary)">2 000 ms</span></div>
-                    <div>AUTO RED&nbsp;&nbsp;&nbsp;: <span style="color:var(--text-secondary)">5 000 ms</span></div>
+                    <div>AUTO GRN&nbsp;&nbsp;&nbsp;: <span style="color:var(--text-secondary)">30 000 ms</span></div>
+                    <div>AUTO YEL&nbsp;&nbsp;&nbsp;: <span style="color:var(--text-secondary)">10 000 ms</span></div>
+                    <div>AUTO RED&nbsp;&nbsp;&nbsp;: <span style="color:var(--text-secondary)">60 000 ms</span></div>
                     <div>POLL RATE&nbsp;&nbsp;: <span style="color:var(--text-secondary)">1 500 ms</span></div>
                 </div>
             </div>
