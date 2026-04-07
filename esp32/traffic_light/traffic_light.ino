@@ -15,8 +15,8 @@
 #include <ArduinoJson.h>   // Install via Library Manager: "ArduinoJson" by Benoit Blanchon
 
 // ── WiFi credentials ─────────────────────────────────────────
-const char* WIFI_SSID = "YOUR_WIFI_SSID";   // ← change this
-const char* WIFI_PASS = "YOUR_WIFI_PASSWORD"; // ← change this
+const char* WIFI_SSID = "iPhone";   // ← change this
+const char* WIFI_PASS = "akoranii"; // ← change this
 
 // ── GPIO pin definitions ──────────────────────────────────────
 const int PIN_GREEN  = 23;
@@ -24,9 +24,9 @@ const int PIN_YELLOW = 22;
 const int PIN_RED    = 21;
 
 // ── Auto-cycle durations (milliseconds) ──────────────────────
-const unsigned long DUR_GREEN  = 5000;
-const unsigned long DUR_YELLOW = 2000;
-const unsigned long DUR_RED    = 5000;
+const unsigned long DUR_GREEN  = 30 000;
+const unsigned long DUR_YELLOW = 10 000;
+const unsigned long DUR_RED    = 60 000;
 
 // ── System state ─────────────────────────────────────────────
 enum Mode  { MODE_AUTO, MODE_MANUAL };
